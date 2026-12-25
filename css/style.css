@@ -41,7 +41,7 @@ button.primary { background: var(--ac); border-color: var(--ac); color: var(--on
 input[type=range] { width: 100%; accent-color: var(--ac); height: 44px }
 .row { display: flex; gap: 8px }
 .row input { flex: 1 1 auto }
-.row button { white-space: nowrap }
+.row button { white-space: nowrap; flex: none }
 .lbl { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px }
 .f { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 0 12px; align-items: center; max-width: 480px }
 .f span { grid-column: 1 / -1; font-size: 14px; font-weight: 600; margin-top: 6px }
