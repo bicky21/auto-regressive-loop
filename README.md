@@ -41,6 +41,8 @@ New to the topic? Read **[docs/CONCEPTS.md](docs/CONCEPTS.md)**, a beginner's gu
 
 ## Run it on your own model (Ollama)
 
+**Every visitor uses their own Ollama.** GitHub Pages only delivers the page. After that, your browser talks straight to `http://localhost:11434`, which is Ollama on *your* computer. There is no shared server, no account and no API key, and the site's owner never sees your text.
+
 **1. Install** [Ollama](https://ollama.com/download) and download a small model:
 
 ```bash
@@ -59,15 +61,28 @@ python3 -m http.server 8000      # open http://localhost:8000/#ollama
 
 *Option B: the live site.* Allow this one site, then restart Ollama:
 
-| System | Command |
-|---|---|
-| Linux | `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=https://bicky21.github.io"`, then `sudo systemctl restart ollama` |
-| macOS | `launchctl setenv OLLAMA_ORIGINS "https://bicky21.github.io"`, then quit and reopen Ollama |
-| Windows | `setx OLLAMA_ORIGINS "https://bicky21.github.io"`, then quit and reopen Ollama |
+**Linux** (paste all four lines in a terminal):
+
+```bash
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+printf '[Service]\nEnvironment="OLLAMA_ORIGINS=https://bicky21.github.io"\n' | sudo tee /etc/systemd/system/ollama.service.d/origins.conf
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+```
+
+**macOS:** run `launchctl setenv OLLAMA_ORIGINS "https://bicky21.github.io"`, then quit and reopen Ollama.
+
+**Windows:** run `setx OLLAMA_ORIGINS "https://bicky21.github.io"`, then quit and reopen Ollama.
 
 Then open the [Ollama section](https://bicky21.github.io/auto-regressive-loop/#ollama). If the browser asks about your local network, choose **Allow**.
 
 > **Security tip:** don't use `OLLAMA_ORIGINS="*"`. It lets *any* website you visit use your Ollama.
+
+If Connect still fails, this shows whether Ollama allows the site (`200` = allowed, `403` = not yet):
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://bicky21.github.io" http://localhost:11434/api/version
+```
 
 **3. Press Connect.** Then you can:
 
@@ -143,7 +158,7 @@ auto-regressive-loop/
 ## Tests
 
 ```bash
-npm test     # 26 tests, no install needed (Node 18+ and Python 3)
+npm test     # 28 tests, no install needed (Node 18+ and Python 3)
 ```
 
 ## What is simplified

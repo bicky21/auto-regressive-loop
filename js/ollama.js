@@ -28,7 +28,10 @@
   /** Shell commands that let a website's origin call Ollama, per OS. */
   function originCommands(o) {
     return {
-      linux: `sudo systemctl edit ollama\n# add these two lines, then save:\n[Service]\nEnvironment="OLLAMA_ORIGINS=${o}"\n\nsudo systemctl restart ollama`,
+      linux: `sudo mkdir -p /etc/systemd/system/ollama.service.d
+printf '[Service]\\nEnvironment="OLLAMA_ORIGINS=${o}"\\n' | sudo tee /etc/systemd/system/ollama.service.d/origins.conf
+sudo systemctl daemon-reload
+sudo systemctl restart ollama`,
       mac: `launchctl setenv OLLAMA_ORIGINS "${o}"\n# then quit Ollama from the menu bar and open it again`,
       windows: `setx OLLAMA_ORIGINS "${o}"\n# then quit Ollama from the system tray and open it again`,
       once: `# First quit the Ollama app, then:\n\n# Linux / macOS\nOLLAMA_ORIGINS="${o}" ollama serve\n\n# Windows (PowerShell)\n$env:OLLAMA_ORIGINS="${o}"; ollama serve`,
@@ -101,6 +104,15 @@
 
     return {
       baseUrl: base,
+      /**
+       * Is something answering at this address, even if it refuses this page?
+       * Browsers hide a refusal, so a "no-cors" request is the way to tell
+       * "not running" from "running, but this site isn't allowed yet".
+       */
+      async reachable() {
+        try { await f(base + "/", { mode: "no-cors", cache: "no-store" }); return true; } catch (e) { return false; }
+      },
+
       async version() { return (await call("/api/version")).version || "unknown"; },
 
       async listModels() {

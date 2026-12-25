@@ -50,21 +50,23 @@
   } else {
     const cmds = O.originCommands(origin);
     const os = /Win/i.test(navigator.platform) ? "windows" : /Mac/i.test(navigator.platform) ? "mac" : "linux";
-    $("olOriginNote").innerHTML = `Run this once. It allows only this site (<b>${esc(origin)}</b>), not every website.`;
+    $("olOriginNote").innerHTML = `Ollama blocks websites until you allow them. Paste this in a terminal once. It allows only <b>${esc(origin)}</b>.`;
     $("olTabs").innerHTML = [["linux", "Linux"], ["mac", "macOS"], ["windows", "Windows"], ["once", "Just this once"]]
       .map(([k, l]) => `<button type="button" data-os="${k}" aria-pressed="${k === os}">${l}</button>`).join("");
     $("olCmd").textContent = cmds[os];
     segment("olTabs", (d) => ($("olCmd").textContent = cmds[d.os]));
   }
 
+  const notAllowed = () => `<b>Ollama is running, but it doesn't allow this site yet.</b> Do step 3 above: ` +
+    (filePage ? "open the page from <code>http://localhost:8000</code>." : "copy the command, run it on this computer, then press Connect again.");
   function explain(err) {
     const url = esc(O.normalizeUrl($("olUrl").value));
-    if (err.status === 403) return `Ollama refused this page. Do step 3 of the setup, then restart Ollama.`;
+    if (err.status === 403) return notAllowed();
     if (err.status || err.code) return esc(err.message);
     if (!(err instanceof TypeError)) return `Something went wrong: ${esc(err.message)}`;
     return `<b>Couldn't reach Ollama at ${url}.</b> Check that:<ul>` +
-      `<li>Ollama is running. <a href="${url}" target="_blank" rel="noopener">Open its address</a>: it should say “Ollama is running”.</li>` +
-      (allowed ? "" : `<li>You did step 3 of the setup and restarted Ollama after it.</li><li>You chose Allow if the browser asked about your local network.</li>`) + `</ul>`;
+      `<li>Ollama is installed and running on <b>this device</b>. <a href="${url}" target="_blank" rel="noopener">Open its address</a>: it should say “Ollama is running”.</li>` +
+      (allowed ? "" : `<li>You chose Allow if the browser asked about your local network.</li>`) + `</ul>`;
   }
 
   async function connect() {
@@ -72,8 +74,8 @@
     $("olConnect").disabled = true;
     $("olStatus").textContent = "Connecting…";
     $("olReady").hidden = $("olModelBox").hidden = true;
+    const c = O.createClient({ baseUrl: $("olUrl").value });
     try {
-      const c = O.createClient({ baseUrl: $("olUrl").value });
       const [version, models] = await Promise.all([c.version(), c.listModels()]);
       if (!models.length) {
         $("olStatus").innerHTML = `Connected to Ollama ${esc(version)}, but it has no models yet. Run <code>ollama pull llama3.2:1b</code> in a terminal, then press Connect again.`;
@@ -86,8 +88,11 @@
       $("olSetup").open = false;
       resetStep();
       renderSnippet();
-    } catch (err) { $("olStatus").innerHTML = explain(err); }
-    finally { $("olConnect").disabled = false; }
+    } catch (err) {
+      const refused = err instanceof TypeError && !allowed && (await c.reachable());
+      $("olStatus").innerHTML = refused ? notAllowed() : explain(err);
+      if (refused || !allowed) $("olSetup").open = true;
+    } finally { $("olConnect").disabled = false; }
   }
   $("olConnect").addEventListener("click", connect);
   $("olUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });

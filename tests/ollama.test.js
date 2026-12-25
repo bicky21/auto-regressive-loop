@@ -101,3 +101,17 @@ test("the example code really runs, even with quotes in the prompt", async (t) =
   assert.match(await run("node", ["--input-type=module", "-e", src("js", 'He said "the cat')]), /Stopped because: (stop|length)/);
   assert.match(await run("sh", ["-c", src("curl", "The cat's \"dog\"")]), /"top_logprobs"/);
 });
+
+test("tells a refused site apart from an Ollama that isn't running", async (t) => {
+  const server = await startServer();
+  const url = `http://127.0.0.1:${server.address().port}`;
+  assert.equal(await O.createClient({ baseUrl: url }).reachable(), true);
+  await new Promise((r) => { server.close(r); server.closeAllConnections(); });
+  assert.equal(await O.createClient({ baseUrl: url }).reachable(), false);
+});
+
+test("the Linux setup command writes a correct settings file", async () => {
+  const printf = O.originCommands("https://bicky21.github.io").linux.split("\n").find((l) => l.startsWith("printf")).split(" | ")[0];
+  const out = await new Promise((ok, no) => execFile("sh", ["-c", printf], (e, o) => (e ? no(e) : ok(o))));
+  assert.equal(out, '[Service]\nEnvironment="OLLAMA_ORIGINS=https://bicky21.github.io"\n');
+});
