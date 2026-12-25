@@ -125,3 +125,13 @@ test("Play stops at the end of a sentence or line, but not at a list number", ()
   assert.deepEqual([s("x", "50", 49), s("x", "50", 50)], [null, "rule"]);
   assert.deepEqual([s("x.", "end", 1999), s("x.", "end", 2000)], [null, "limit"]);
 });
+
+test("notices when a model repeats itself", () => {
+  const line = "\n The model makes a new image .".split(" ");
+  assert.equal(O.repeating([" x", ...line, ...line]), 0); // twice can be a coincidence
+  assert.equal(O.repeating([" x", ...line, ...line, ...line]), line.length);
+  assert.equal(O.repeating([" x", ...line, ...line, ...line, " Then"]), 0);
+  assert.equal(O.repeating([".", ".", "."]), 0);
+  assert.equal(O.repeating(Array(12).fill("!")), 1);
+  assert.equal(O.repeating("1 . a \n 2 . b \n 3 . c \n 4 . d \n".split(" ")), 0);
+});

@@ -86,6 +86,23 @@ sudo systemctl restart ollama`,
     return added >= safety ? "limit" : null;
   }
 
+  /**
+   * Is the model stuck? True when the text ends with the same block of tokens
+   * at least 3 times in a row (and at least 12 tokens, so "..." is fine).
+   * @returns {number} the length of the repeated block, or 0
+   */
+  function repeating(tokens, longest = 80) {
+    const n = tokens.length;
+    for (let len = 1; len <= longest && len * 3 <= n; len++) {
+      const span = len * Math.max(3, Math.ceil(12 / len));
+      if (span > n) continue;
+      let same = true;
+      for (let i = n - 1; same && i >= n - span + len; i--) same = tokens[i] === tokens[i - len];
+      if (same) return len;
+    }
+    return 0;
+  }
+
   /** Durations arrive in nanoseconds. `cached` is null on Ollama versions that don't report it. */
   function toStats(r) {
     const ms = (n) => (n || 0) / 1e6;
@@ -208,5 +225,5 @@ sudo systemctl restart ollama`,
     };
   }
 
-  return Object.freeze({ DEFAULT_URL, normalizeUrl, originCommands, isEnd, toCandidates, pickToken, stopHere, toStats, createClient });
+  return Object.freeze({ DEFAULT_URL, normalizeUrl, originCommands, isEnd, toCandidates, pickToken, stopHere, repeating, toStats, createClient });
 });

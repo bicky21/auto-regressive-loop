@@ -102,7 +102,7 @@
   /* ------------------------------------------------------------------ */
   /* Step through the loop on a real model                               */
   /* ------------------------------------------------------------------ */
-  let playFrom = 0, stopped = ""; // stopped: why Play stopped ("rule", "limit" or "user")
+  let playFrom = 0, stopped = "", block = 0; // stopped: why Play stopped ("rule", "limit", "user" or "loop")
   // trips: [{token, prob, end, candidates, stats}]   pending: a trip that still needs a pick
   let trips = [], pending = null, busy = false, playing = false, stepCtl = null, sMode = "top", problem = "";
   const startText = () => $("sText").value;
@@ -135,7 +135,8 @@
     pending = null;
     if (playing) {
       const why = c.end ? "" : O.stopHere(textNow(), trips.length - playFrom, $("sUntil").value);
-      if (c.end || why) { playing = false; stopped = why || ""; }
+      block = c.end ? 0 : O.repeating(trips.slice(playFrom).map((t) => t.token));
+      if (c.end || why || block) { playing = false; stopped = block ? "loop" : why || ""; }
     }
     renderStep();
   }
@@ -194,6 +195,7 @@
     else if (busy) say = n ? "Your model is reading the text…" : "Your model is reading the text. The first time, it also has to load.";
     else if (pending) say = "Your turn: click a token below to add it.";
     else if (finished()) say = `Your model picked END after ${plural(n - 1, "token")}.`;
+    else if (paused && stopped === "loop") say = `Stuck in a loop: the same ${plural(block, "token")} came again and again. Click an earlier token to change the path, or try Roll the dice.`;
     else if (paused) say = (stopped === "user" ? `Stopped by you after ${plural(n, "token")}.` : stopped === "rule" && at ? `Stopped at ${at}, after ${plural(n, "token")}.` : `Stopped after ${plural(n, "token")}. The model hasn't picked END yet.`) + " Press Keep going to continue.";
     else if (last) say = `Trip ${n}: read ${plural(last.stats.read, "token")}, added “${esc(show(last.token))}”${last.prob === null ? "" : ` (${pct(last.prob)})`}.`;
     $("sSay").innerHTML = `<span>${say}</span>`;
