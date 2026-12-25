@@ -242,6 +242,19 @@
   window.addEventListener("resize", renderCost);
 
   /* ------------------------------------------------------------------ */
+  /* Context window                                                      */
+  /* ------------------------------------------------------------------ */
+  function renderWindow() {
+    const size = +$("wSize").value, fit = C.fitWindow(D.CHAT.map((m) => m.tokens), size);
+    $("wSizeO").textContent = size;
+    $("chat").innerHTML = D.CHAT.map((m, i) => `<li class="${fit.inside[i] ? "" : "out"}"><b>${m.who}</b><p>${esc(m.text)}</p><span>${fit.inside[i] ? m.tokens : "gone"}</span></li>`).join("");
+    $("wVerdict").innerHTML = fit.inside[0]
+      ? `Everything fits.<small>All ${fit.total} tokens are read on every trip, so the model still knows about the peanut allergy.</small>`
+      : `The peanut allergy is gone.<small>Only ${fit.used} of ${fit.total} tokens fit. The model may suggest peanuts, because it never sees the first message.</small>`;
+  }
+  $("wSize").addEventListener("input", renderWindow);
+
+  /* ------------------------------------------------------------------ */
   /* Quiz + glossary                                                     */
   /* ------------------------------------------------------------------ */
   // c = index of the right answer
@@ -256,6 +269,10 @@
       why: "END is one more option in the list, and a maximum length is there for safety." },
     { q: "What does a KV cache change?", a: ["The words the model picks", "The number of trips around the loop", "How much has to be processed in each trip"], c: 2,
       why: "Same loop, same words, but old text is remembered instead of processed again." },
+    { q: "Your chatbot forgets a rule you gave 50 messages ago. What is the likely cause?", a: ["The temperature is too low", "The rule fell out of the context window", "The model picked END too early"], c: 1,
+      why: "Text outside the window is never read. Use a larger window, or repeat the rule in recent text." },
+    { q: "Users complain about the wait before the first word. What helps most?", a: ["A shorter prompt", "A shorter answer", "A higher temperature"], c: 0,
+      why: "The prompt is read before the first token appears. A shorter answer only helps the total time." },
   ];
   let score = 0, answered = 0;
   $("quiz").innerHTML = QUIZ.map((item, qi) =>
@@ -283,6 +300,10 @@
     ["Greedy decoding", "Always picking the most likely token. Repeatable, but it can get stuck repeating itself."],
     ["Sampling", "Picking at random, weighted by the chances. Gives a different text each time."],
     ["END token", "A special token that means “I'm finished”. Often called EOS, for end of sequence."],
+    ["Context window", "The most text a model can read at once, counted in tokens. In Ollama the setting is num_ctx."],
+    ["Time to first token", "How long you wait before the answer starts. Mostly the time to read the prompt."],
+    ["Streaming", "Showing each token as soon as it is picked, so people don't wait for the whole answer."],
+    ["num_predict", "Ollama's limit on new tokens. Other tools call it max_tokens or max_new_tokens."],
     ["KV cache", "Saved work from earlier loops, so the model only has to process the newest token."],
   ];
   $("gloss").innerHTML = GLOSSARY.map(([t, d]) => `<details><summary>${t}</summary><p class="small">${d}</p></details>`).join("");
@@ -293,4 +314,5 @@
   renderChange();
   renderStop();
   renderCost();
+  renderWindow();
 })();

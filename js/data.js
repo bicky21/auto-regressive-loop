@@ -3,6 +3,7 @@
  *  - STORIES: small original stories the in-browser model learns from.
  *    Each line is one story. The model also learns where stories END.
  *  - PROMPTS: starts that work well with this model.
+ *  - CHAT: a short conversation for the context-window section.
  */
 (function (root, factory) {
   const api = factory();
@@ -52,5 +53,16 @@ In the morning the cat was gone.
 
   const PROMPTS = Object.freeze(["The cat sat on the", "The old robot", "One day the", "The girl opened the", "At night the"]);
 
-  return Object.freeze({ STORIES: Object.freeze(STORIES), PROMPTS });
+  /** A short chat for the context-window section. Token counts are rough estimates. */
+  const CHAT = Object.freeze([
+    { who: "You", text: "Hi! My name is Asha and I am allergic to peanuts.", tokens: 14 },
+    { who: "AI", text: "Nice to meet you, Asha. I will keep that in mind.", tokens: 15 },
+    { who: "You", text: "Suggest a quick breakfast.", tokens: 7 },
+    { who: "AI", text: "Try oats with banana and milk. It takes five minutes and keeps you full until lunch.", tokens: 21 },
+    { who: "You", text: "And something for lunch?", tokens: 7 },
+    { who: "AI", text: "Rice with dal and a cucumber salad is simple, cheap and filling. Add yogurt on the side.", tokens: 23 },
+    { who: "You", text: "Great. Now plan a snack that is safe for me.", tokens: 13 },
+  ]);
+
+  return Object.freeze({ STORIES: Object.freeze(STORIES), PROMPTS, CHAT });
 });

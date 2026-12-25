@@ -12,11 +12,15 @@
 </head>
 <body>
 
-<header class="hero">
+<nav class="nav" aria-label="Sections"><div class="wrap">
+  <a href="#top">The loop</a><a href="#change">Change a word</a><a href="#stop">Stopping</a><a href="#cost">Speed</a><a href="#window">Memory</a><a href="#ollama" class="hot">Your own model</a><a href="#plan">Plan an app</a><a href="#fix">Fix problems</a><a href="#build">Code</a><a href="#quizbox">Quiz</a>
+</div></nav>
+
+<header class="hero" id="top">
   <div class="wrap">
     <p class="kicker">Autoregressive loop simulator</p>
     <h1>An AI writes one word at a time</h1>
-    <p class="lead">It reads the text, picks <b>one</b> next word, adds it to the text, then reads everything again. That is the autoregressive loop. Press <b>Next step</b> to walk through it.</p>
+    <p class="lead">It reads the text, picks <b>one</b> next word, adds it to the text, then reads everything again. That is the autoregressive loop. Press <b>Next step</b> to walk through it, or <a href="#ollama">run it on your own model</a> with Ollama.</p>
 
     <div class="tape" id="tape" aria-label="The text so far"></div>
 
@@ -120,7 +124,146 @@
   </div>
 </section>
 
-<section class="wrap">
+<section class="wrap" id="window">
+  <h2>What if the text gets too long?</h2>
+  <p class="mute">The model can only read a fixed amount of text at once, called the <b>context window</b>. When a chat grows past it, many apps drop the oldest messages. The model doesn't notice: that text is simply not there when it reads.</p>
+  <div class="two">
+    <div>
+      <label class="f"><span>Context window (tokens)</span><input type="range" id="wSize" min="20" max="110" step="1" value="60"><output id="wSizeO"></output></label>
+      <p class="verdict" id="wVerdict" aria-live="polite"></p>
+      <p class="small mute">Real windows are thousands of tokens. Ollama chooses a size from your graphics memory, and it can be as small as 4,096. Set <code>num_ctx</code> to choose your own. A bigger window needs more memory.</p>
+    </div>
+    <ol class="chat" id="chat"></ol>
+  </div>
+</section>
+
+<section class="wrap" id="ollama">
+  <h2>Run the loop on your own model</h2>
+  <p class="mute">Connect <a href="https://ollama.com">Ollama</a>, a free app that runs AI models on your computer. This page then drives the same four steps on a <b>real</b> model, and measures it. Your text goes only to your own Ollama.</p>
+
+  <details class="setup" id="olSetup" open>
+    <summary>First time? Set up Ollama</summary>
+    <ol class="olsteps">
+      <li><b>Install Ollama</b> from <a href="https://ollama.com/download">ollama.com/download</a> and open it.</li>
+      <li><b>Download a small model.</b> In a terminal, run: <pre><code>ollama pull llama3.2:1b</code></pre></li>
+      <li><b>Let this page talk to Ollama.</b> <span id="olOriginNote"></span>
+        <div id="olCmdBox"><div class="seg" id="olTabs" role="group" aria-label="Your system"></div>
+        <pre><code id="olCmd"></code></pre><button type="button" class="copy" data-copy="olCmd">Copy</button></div></li>
+      <li><b>Press Connect</b> below. If your browser asks to allow access to your local network, choose <b>Allow</b>.</li>
+    </ol>
+  </details>
+
+  <div class="olconn">
+    <div><label class="lbl" for="olUrl">Ollama address</label><input id="olUrl" type="text" value="http://localhost:11434" spellcheck="false"></div>
+    <button type="button" id="olConnect" class="primary">Connect</button>
+    <div id="olModelBox" hidden><label class="lbl" for="olModel">Model</label><select id="olModel"></select></div>
+  </div>
+  <div id="olStatus" role="status" aria-live="polite"></div>
+
+  <div id="olReady" hidden>
+    <div class="seg tabs" id="olView" role="group" aria-label="What to do">
+      <button type="button" data-v="step" aria-pressed="true">Step through the loop</button>
+      <button type="button" data-v="speed" aria-pressed="false">Measure the speed</button>
+    </div>
+
+    <div id="vStep">
+      <p class="mute">Each step sends the whole text to your model and asks for just one token. Click any blue token to go back and choose a different one.</p>
+      <label class="lbl" for="sText">Starting text</label>
+      <div class="row"><input id="sText" type="text" value="The best way to learn programming is" spellcheck="false" autocomplete="off"><button type="button" id="sReset">Start again</button></div>
+      <div class="row wrapr">
+        <div class="seg" id="sMode" role="group" aria-label="Who picks the token?">
+          <button type="button" data-m="top" aria-pressed="true">Most likely</button>
+          <button type="button" data-m="dice" aria-pressed="false">Roll the dice</button>
+          <button type="button" data-m="me" aria-pressed="false">I pick</button>
+        </div>
+        <label class="inl" id="sTempBox" hidden>Temperature <input type="number" id="sTemp" min="0.1" max="2" step="0.1" value="0.8"></label>
+      </div>
+      <div class="tape small-tape" id="sTape"></div>
+      <div class="bar"><button type="button" id="sNext" class="primary">Next token</button><button type="button" id="sPlay">Play</button><p id="sSay" role="status" aria-live="polite"></p></div>
+      <div class="two">
+        <div><h3 class="h3" id="sCandH">Next-token chances</h3><div id="sCands"></div><p class="small mute">· marks a space at the start of a token. ↵ is a new line.</p></div>
+        <div><h3 class="h3">What each trip had to read</h3><div id="sTrips"></div>
+          <div class="legend small"><span><i class="sw ac"></i>Newly processed</span><span><i class="sw soft"></i>From the KV cache</span></div></div>
+      </div>
+    </div>
+
+    <div id="vSpeed" hidden>
+      <p class="mute">Here Ollama runs the whole loop itself and streams every token to this page. Change one setting at a time and compare the runs in the table.</p>
+      <label class="lbl" for="rPrompt">Prompt</label>
+      <textarea id="rPrompt" rows="3" spellcheck="false">Explain in simple words how a rainbow forms.</textarea>
+      <label class="chk"><input type="checkbox" id="rChat" checked> Send it as a chat question (untick to continue the text as it is)</label>
+      <div class="olset">
+        <label>Limit (num_predict)<input id="rLimit" type="number" min="1" max="2000" step="10" value="120"></label>
+        <label>Temperature<input id="rTemp" type="number" min="0" max="2" step="0.1" value="0"></label>
+        <label>Seed<input id="rSeed" type="number" step="1" value="1"></label>
+        <label>Window (num_ctx)<input id="rCtx" type="number" min="0" step="1024" placeholder="default"></label>
+      </div>
+      <div class="bar"><button type="button" id="rGo" class="primary">Run</button><button type="button" id="rStop" disabled>Stop</button><p id="rSay" role="status" aria-live="polite"></p></div>
+      <div class="gen" id="rOut" hidden></div>
+      <svg id="rLine" role="img" aria-label="When each token arrived" hidden></svg>
+      <div class="nums" id="rNums"></div>
+      <div class="scroll" id="rTableBox" hidden><table class="runs"><thead><tr><th>Model</th><th>Temp.</th><th>Prompt tokens</th><th>First token</th><th>Tokens</th><th>Tokens / s</th><th>Total</th><th>Stopped by</th></tr></thead><tbody id="rTable"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="plan">
+  <h2>Plan a real app</h2>
+  <p class="mute">Users feel two waits: the time until the <b>first</b> word, and the time until the <b>last</b>. Reading the prompt causes the first, and the loop causes the second. In English, 100 tokens is roughly 75 words.</p>
+  <div class="two">
+    <div>
+      <div class="olset">
+        <label>Prompt tokens<input id="pIn" type="number" min="1" value="1000"></label>
+        <label>Answer tokens<input id="pOut" type="number" min="1" value="300"></label>
+        <label>Reads (tokens / s)<input id="pRead" type="number" min="0.1" step="any" value="200"></label>
+        <label>Writes (tokens / s)<input id="pWrite" type="number" min="0.1" step="any" value="20"></label>
+      </div>
+      <p class="small mute" id="pSource">Example speeds. Measure your own model above, and its real speeds appear here.</p>
+    </div>
+    <div>
+      <div class="wait2" id="pBars"></div>
+      <p class="verdict" id="pVerdict" aria-live="polite"></p>
+    </div>
+  </div>
+  <h3 class="h3 gap">If you use a paid API instead</h3>
+  <div class="two">
+    <div class="olset">
+      <label>Requests per day<input id="pReq" type="number" min="0" value="1000"></label>
+      <label>Input price / million<input id="pPi" type="number" min="0" step="any" value="1"></label>
+      <label>Output price / million<input id="pPo" type="number" min="0" step="any" value="4"></label>
+    </div>
+    <p class="verdict" id="pCost" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="wrap" id="fix">
+  <h2>Fix common problems</h2>
+  <p class="mute">Most strange behavior makes sense once you know the loop. The settings are Ollama's names, and most other tools have the same ones.</p>
+  <div class="scroll"><table class="guide">
+    <thead><tr><th>What you see</th><th>Why the loop does it</th><th>What to try</th></tr></thead>
+    <tbody>
+      <tr><td>The answer stops mid-sentence</td><td>It hit the token limit before picking END</td><td>Raise <code>num_predict</code>, or ask for a shorter answer</td></tr>
+      <tr><td>It repeats the same line</td><td>Repeated text makes the same words likely again</td><td>Raise <code>temperature</code> a little, or set <code>repeat_penalty</code> to about 1.1</td></tr>
+      <tr><td>A long wait before the first word</td><td>The whole prompt is read before trip 1</td><td>Shorten the prompt. Keep the fixed part at the start, so the cache can reuse it</td></tr>
+      <tr><td>Slow writing after that</td><td>One full trip per token</td><td>Use a smaller model, ask for less text, and stream the answer</td></tr>
+      <tr><td>One early mistake ruins the answer</td><td>Every later token is built on it, and the loop can't go back</td><td>Ask for the steps before the result, or run it again and compare</td></tr>
+      <tr><td>It forgot something you said</td><td>The message fell out of the context window</td><td>Raise <code>num_ctx</code>, or repeat the key facts near the end</td></tr>
+      <tr><td>A different answer every time</td><td>Tokens are picked by a dice roll</td><td>Set <code>temperature</code> to 0, or fix the <code>seed</code></td></tr>
+      <tr><td>It never stops</td><td>END is never the pick, often because of a wrong chat format</td><td>Set <code>num_predict</code> as a safety limit, and add a <code>stop</code> text</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="wrap" id="build">
+  <h2>Use it in your own code</h2>
+  <p class="mute">Copy, save and run. Your model and starting text from the Ollama section are filled in for you.</p>
+  <div class="seg" id="codeTabs" role="group" aria-label="Language"></div>
+  <p id="snNote" class="snnote"></p>
+  <pre class="snip"><code id="snCode"></code></pre>
+  <div class="row wrapr"><button type="button" class="copy primary" data-copy="snCode">Copy code</button><span class="small mute">Save as <code id="snFile"></code>, then run <code id="snRun"></code></span></div>
+</section>
+
+<section class="wrap" id="quizbox">
   <h2>Check yourself</h2>
   <ol class="quiz" id="quiz"></ol>
   <p id="score" class="small" aria-live="polite"></p>
@@ -134,13 +277,16 @@
 </main>
 
 <footer class="wrap small mute">
-  <p><b>What is simplified here:</b> this tiny model only looks at the last two words (underlined in the text) and knows about 70 words. Real models use their whole context, know 100,000 or more tokens, and split some words into pieces. The loop is the same.</p>
+  <p><b>What is simplified here:</b> outside the Ollama section, the page uses a tiny model that only looks at the last two words (underlined in the text) and knows about 70 words. Real models use their whole context, know 100,000 or more tokens, and split some words into pieces. The loop is the same.</p>
   <p>Also in this series: <a href="https://bicky21.github.io/tokenizer-bias-simulator/">Tokenizer Bias</a> · <a href="https://bicky21.github.io/_kv-cache-simulator__1995/">KV Cache</a> · <a href="https://bicky21.github.io/temperature-sampling-simulator/">Temperature &amp; Sampling</a>. Open source under the MIT License.</p>
 </footer>
 
 <noscript><p class="wrap">This simulator needs JavaScript turned on.</p></noscript>
 <script src="js/data.js?v=dev"></script>
 <script src="js/core.js?v=dev"></script>
+<script src="js/ollama.js?v=dev"></script>
+<script src="js/snippets.js?v=dev"></script>
 <script src="js/app.js?v=dev"></script>
+<script src="js/lab.js?v=dev"></script>
 </body>
 </html>

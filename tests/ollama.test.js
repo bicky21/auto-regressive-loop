@@ -1,0 +1,103 @@
+// Tests for js/ollama.js and the example code, against a fake Ollama. Run with:  npm test
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFile } = require("node:child_process");
+const C = require("../js/core.js");
+const D = require("../js/data.js");
+const O = require("../js/ollama.js");
+const { SNIPPETS, DEFAULTS } = require("../js/snippets.js");
+const { MODEL, fakeFetch, startServer } = require("./fake-ollama.js");
+
+const client = (o) => O.createClient({ fetch: fakeFetch(o) });
+
+test("connects and lists models", async () => {
+  assert.equal(await client().version(), "0.0.0-fake");
+  assert.deepEqual((await client().listModels()).map((m) => m.name), [MODEL]);
+  assert.equal(O.normalizeUrl(" localhost:11434/ "), "http://localhost:11434");
+  assert.match(O.originCommands("https://bicky21.github.io").linux, /OLLAMA_ORIGINS=https:\/\/bicky21\.github\.io/);
+});
+
+test("stepping token by token gives the same text as letting the model run", async () => {
+  const c = client();
+  let text = "The cat sat on the";
+  for (let i = 0; i < 30; i++) {
+    const p = O.pickToken((await c.nextToken(MODEL, text)).candidates, 0);
+    if (p.end) break;
+    text += p.token;
+  }
+  let whole = "The cat sat on the";
+  const r = await c.stream(MODEL, whole, { onToken: (t) => (whole += t.text) });
+  assert.equal(text, whole);
+  assert.equal(r.stats.reason, "stop");
+});
+
+test("when the model wants to stop, END is on top of the list", async () => {
+  const { candidates } = await client().nextToken(MODEL, "The cat sat on the mat near the fire.");
+  assert.equal(candidates[0].end, true);
+});
+
+test("END can appear next to other options, with its chance", () => {
+  const c = O.toCandidates({ top_logprobs: [{ token: "<|eot_id|>", logprob: Math.log(0.5) }, { token: " and", logprob: Math.log(0.3) }, { token: "", logprob: Math.log(0.1) }, { token: "\uFFFD", logprob: Math.log(0.05) }] });
+  assert.deepEqual(c.map((x) => [x.token, x.end]), [["", true], [" and", false]]);
+  assert.ok(Math.abs(c[0].prob - 0.6) < 1e-9);
+});
+
+test("ordinary text is never mistaken for END", () => {
+  for (const t of [" end", "end", "\n", " ", "<", "<|user|>", "the"]) assert.equal(O.isEnd(t), false, JSON.stringify(t));
+  for (const t of ["", "<|end_of_text|>", "<|eot_id|>", "<|endoftext|>", "<|im_end|>", "</s>", "<eos>", "<end_of_turn>"]) assert.equal(O.isEnd(t), true, t);
+});
+
+test("a character made of several tokens is added whole", async () => {
+  const answers = [{ response: "", done_reason: "length" }, { response: "🌙 and", done_reason: "length" }];
+  const c = O.createClient({ fetch: async () => ({ ok: true, json: async () => answers.shift() }) });
+  assert.deepEqual((await c.nextToken("m", "x")).candidates, [{ token: "🌙", prob: null, end: false }]);
+});
+
+test("the KV cache shows up in the numbers; older versions report null", async () => {
+  const c = client();
+  await c.nextToken(MODEL, "The cat sat on the");
+  const { stats } = await c.nextToken(MODEL, "The cat sat on the mat");
+  assert.deepEqual([stats.read, stats.cached], [6, 5]);
+  assert.equal((await client({ cacheInfo: false }).nextToken(MODEL, "The cat")).stats.cached, null);
+});
+
+test("picking: temperature 0 takes the top, higher temperatures reach further down", () => {
+  const c = [{ token: "a", prob: 0.8 }, { token: "b", prob: 0.2 }], r = C.rng(3);
+  assert.equal(O.pickToken(c, 0).token, "a");
+  const share = (t) => { let n = 0; for (let i = 0; i < 5000; i++) if (O.pickToken(c, t, r).token === "b") n++; return n / 5000; };
+  assert.ok(Math.abs(share(1) - 0.2) < 0.03);
+  assert.ok(share(2) > 0.28 && share(0.5) < 0.1);
+});
+
+test("streaming reports timing, and the limit cuts it off", async () => {
+  let clock = 0;
+  const c = O.createClient({ fetch: fakeFetch(), now: () => (clock += 10) });
+  const r = await c.stream(MODEL, "The cat sat on the", { limit: 3 });
+  assert.equal(r.times.length, 3);
+  assert.equal(r.stats.reason, "length");
+  assert.ok(r.firstMs > 0 && r.totalMs > r.firstMs);
+  assert.ok(Math.abs(r.stats.writeSpeed - 50) < 1e-9);
+});
+
+test("clear errors: old Ollama, missing model", async () => {
+  await assert.rejects(client({ logprobs: false }).nextToken(MODEL, "The cat"), (e) => e.code === "NO_LOGPROBS");
+  await assert.rejects(client().stream("missing:7b", "hi"), /HTTP 404: model 'missing:7b' not found/);
+});
+
+test("example files match the code shown on the page", () => {
+  for (const s of SNIPPETS) assert.equal(fs.readFileSync(path.join(__dirname, "../examples", s.file), "utf8"), s.code(DEFAULTS), s.file);
+});
+
+test("the example code really runs, even with quotes in the prompt", async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, (e, out, err) => (e ? no(new Error(err || e)) : ok(out))));
+  const src = (id, prompt = "The cat sat on the") => SNIPPETS.find((s) => s.id === id).code({ model: MODEL, prompt, url });
+  assert.match(await run("python3", ["-c", src("loop")]), /loop 1: read 5 tokens, picked ' mat'[\s\S]*picked END[\s\S]*The cat sat on the mat and slept near the fire\./);
+  assert.match(await run("python3", ["-c", src("stream")]), /First token after .* tokens per second/);
+  assert.match(await run("node", ["--input-type=module", "-e", src("js", 'He said "the cat')]), /Stopped because: (stop|length)/);
+  assert.match(await run("sh", ["-c", src("curl", "The cat's \"dog\"")]), /"top_logprobs"/);
+});

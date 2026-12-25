@@ -67,9 +67,32 @@ A 200-token answer needs 200 trips, and the trips can't run at the same time, be
 
 Without any memory, a prompt of P words and an answer of N words means processing `P + (P+1) + … + (P+N-1)` words. With a **KV cache** it is only `P + N - 1`. For P = 8 and N = 20 that is 350 against 27.
 
-## 9. What this simulator simplifies
+## 9. The context window
 
-- Its tiny model is a trigram model: it looks only at the last two words. A real LLM uses its whole context.
+The model can read only a fixed number of tokens at once. Prompt, chat history and answer all have to fit. When a chat grows past the window, many apps drop the oldest messages, so the model "forgets" them. In Ollama, `num_ctx` sets the size, and a bigger window needs more memory.
+
+## 10. Two kinds of waiting
+
+| Name | What causes it | How to reduce it |
+|---|---|---|
+| **Time to first token** | Reading the prompt | Shorter prompt, or a prompt whose start is already cached |
+| **Time per output token** | One trip around the loop | Smaller model, faster hardware |
+
+```
+total time = prompt tokens ÷ reading speed + answer tokens ÷ writing speed
+```
+
+**Streaming** doesn't make the answer faster. It shows each token as soon as it is picked, so the wait feels shorter.
+
+## 11. How the Ollama section works
+
+For every trip, the page sends the **whole text** to `/api/generate` with `num_predict: 1` (one token only), `raw: true` (continue this exact text), `logprobs: true` and `top_logprobs: 10` (send the chances). It picks a token, adds it, and sends the longer text again.
+
+That sounds wasteful, but Ollama keeps a KV cache between requests, so `prompt_eval_cached_count` shows that almost everything is reused.
+
+## 12. What this simulator simplifies
+
+- Outside the Ollama section, its tiny model is a trigram model: it looks only at the last two words. A real LLM uses its whole context.
 - It uses whole words. Real models use tokens, which can be parts of words.
 - The loop itself is the same.
 

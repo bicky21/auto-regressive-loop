@@ -19,6 +19,7 @@ A language model doesn't write a whole answer at once. It reads the text, scores
 2. Press **Play** to let it run until the model picks **END**.
 3. Switch **Who picks the word?** to **I pick**, and choose every word yourself.
 4. Type your own **starting text**.
+5. Connect **[Ollama](#run-it-on-your-own-model-ollama)** and do the same with a real model on your computer.
 
 ## What you can learn
 
@@ -29,9 +30,67 @@ A language model doesn't write a whole answer at once. It reads the text, scores
 | **Change one word, change the future** | Every word depends on the ones before it, and mistakes stay |
 | **How does it know when to stop?** | The END token, and why a length limit can cut a sentence in half |
 | **Why long answers take longer** | One trip per word, and how much a KV cache saves |
+| **What if the text gets too long?** | The context window, and why chatbots forget old messages |
+| **Run the loop on your own model** | Real tokens, real chances, real KV cache numbers and real speed, from your own Ollama |
+| **Plan a real app** | Time to the first word, total time, streaming, and the price of a paid API |
+| **Fix common problems** | Eight common LLM problems, why the loop causes them, and which setting to change |
+| **Use it in your own code** | Python, JavaScript and curl, ready to run |
 | **Quiz and glossary** | Check your understanding |
 
 New to the topic? Read **[docs/CONCEPTS.md](docs/CONCEPTS.md)**, a beginner's guide with the formula and an exam-style short answer.
+
+## Run it on your own model (Ollama)
+
+**1. Install** [Ollama](https://ollama.com/download) and download a small model:
+
+```bash
+ollama pull llama3.2:1b
+```
+
+**2. Choose how to open the simulator.**
+
+*Option A: on your computer (easiest).* Ollama already accepts pages from `localhost`:
+
+```bash
+git clone https://github.com/bicky21/auto-regressive-loop.git
+cd auto-regressive-loop
+python3 -m http.server 8000      # open http://localhost:8000/#ollama
+```
+
+*Option B: the live site.* Allow this one site, then restart Ollama:
+
+| System | Command |
+|---|---|
+| Linux | `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=https://bicky21.github.io"`, then `sudo systemctl restart ollama` |
+| macOS | `launchctl setenv OLLAMA_ORIGINS "https://bicky21.github.io"`, then quit and reopen Ollama |
+| Windows | `setx OLLAMA_ORIGINS "https://bicky21.github.io"`, then quit and reopen Ollama |
+
+Then open the [Ollama section](https://bicky21.github.io/auto-regressive-loop/#ollama). If the browser asks about your local network, choose **Allow**.
+
+> **Security tip:** don't use `OLLAMA_ORIGINS="*"`. It lets *any* website you visit use your Ollama.
+
+**3. Press Connect.** Then you can:
+
+- **Step through the loop.** Each trip sends the whole text and asks for one token. See the 10 most likely tokens, pick one yourself, or click an earlier token to go back and take another path.
+- **See the KV cache.** Each trip shows how many tokens came from the cache and how many were new.
+- **Measure the speed.** Time to first token, tokens per second, when each token arrived, and a table to compare models and settings. The planner then uses your measured speeds.
+
+![Stepping through the loop with Ollama](docs/screenshots/ollama-step.png)
+
+Token chances and cache numbers need a recent Ollama version. The screenshot uses the project's test server, so your model's tokens will be different.
+
+## Use it in your own code
+
+| File | What it does |
+|---|---|
+| [`examples/ollama_loop.py`](examples/ollama_loop.py) | The loop by hand: one request per token |
+| [`examples/ollama_stream.py`](examples/ollama_stream.py) | Streaming, with speed measurement |
+| [`examples/ollama_stream.mjs`](examples/ollama_stream.mjs) | Streaming in JavaScript (Node 18+) |
+| [`examples/one_token.sh`](examples/one_token.sh) | One trip with curl |
+
+```bash
+python3 examples/ollama_loop.py     # no packages needed
+```
 
 ## Screenshots
 
@@ -40,6 +99,12 @@ New to the topic? Read **[docs/CONCEPTS.md](docs/CONCEPTS.md)**, a beginner's gu
 
 ### Why long answers take longer
 ![Cost with a KV cache](docs/screenshots/cost.png)
+
+### What if the text gets too long?
+![Context window](docs/screenshots/window.png)
+
+### Plan a real app
+![App planner](docs/screenshots/plan.png)
 
 ### Works on phones, in light and dark mode
 <img src="docs/screenshots/mobile-dark.png" alt="Mobile, dark mode" width="320">
@@ -54,7 +119,7 @@ cd auto-regressive-loop
 python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
-Or just double-click `index.html`.
+Or double-click `index.html`. Everything works that way except the Ollama section.
 
 ## Project structure
 
@@ -64,9 +129,13 @@ auto-regressive-loop/
 ├── css/style.css           # styles (light + dark mode)
 ├── js/
 │   ├── core.js             # the tiny model, the loop, picking, cost (tested)
-│   ├── data.js             # 36 one-line stories the model learns from
-│   └── app.js              # UI
-├── tests/core.test.js
+│   ├── data.js             # stories the tiny model learns from, example chat
+│   ├── app.js              # UI: the lessons
+│   ├── ollama.js           # tiny Ollama client: one token, streaming, timing
+│   ├── lab.js              # UI: Ollama lab, planner, code
+│   └── snippets.js         # the code samples shown on the page
+├── examples/               # the same samples as files
+├── tests/                  # core, Ollama client, fake Ollama server
 ├── docs/                   # beginner's guide + screenshots
 └── .github/workflows/      # tests + GitHub Pages deploy
 ```
@@ -74,12 +143,12 @@ auto-regressive-loop/
 ## Tests
 
 ```bash
-npm test     # 11 tests, no install needed (Node 18+)
+npm test     # 26 tests, no install needed (Node 18+ and Python 3)
 ```
 
 ## What is simplified
 
-- The model is a tiny trigram model that runs in your browser. It looks only at the last two words (underlined on the page). A real LLM uses its whole context.
+- Outside the Ollama section, the model is a tiny trigram model that runs in your browser. It looks only at the last two words (underlined on the page). A real LLM uses its whole context.
 - It works with whole words. Real models use tokens, which can be parts of words.
 - The loop itself is the same.
 

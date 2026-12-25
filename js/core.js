@@ -7,6 +7,7 @@
  *      read -> score -> pick -> add -> (read again, or done)
  *  - the "change one word" experiment
  *  - how much reading the loop needs, with and without a KV cache
+ *  - planning helpers: context window, answer time, API price
  *
  * Browser: global `ARCore`.  Node: require("./js/core.js").
  */
@@ -191,7 +192,39 @@
     return { rows, without: add("total"), with: add("cached") };
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Practical planning                                                */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * Which messages still fit in the context window? Counts from the newest
+   * message backwards; the first one that doesn't fit, and everything older,
+   * is out. @returns {{inside:boolean[], used:number, total:number}}
+   */
+  function fitWindow(tokenCounts, size) {
+    const inside = tokenCounts.map(() => false);
+    let used = 0;
+    for (let i = tokenCounts.length - 1; i >= 0 && used + tokenCounts[i] <= size; i--) {
+      inside[i] = true;
+      used += tokenCounts[i];
+    }
+    return { inside, used, total: tokenCounts.reduce((a, b) => a + b, 0) };
+  }
+
+  /** Seconds until the first token and until the last one. Speeds are tokens per second. */
+  function estimateTime({ promptTokens, answerTokens, readSpeed, writeSpeed }) {
+    const read = promptTokens / readSpeed, write = answerTokens / writeSpeed;
+    return { read, write, first: read + 1 / writeSpeed, total: read + write };
+  }
+
+  /** Price of many requests to a paid API. Prices are per million tokens. */
+  function estimatePrice({ promptTokens, answerTokens, requests, priceIn, priceOut }) {
+    const input = (promptTokens * requests * priceIn) / 1e6, output = (answerTokens * requests * priceOut) / 1e6;
+    return { input, output, total: input + output };
+  }
+
   return Object.freeze({
+    fitWindow, estimateTime, estimatePrice,
     END, PHASES, tokenize, display, train, predict, wordsUsed, rng, pickTop, pickRandom,
     createLoop, advance, run, changeWord, cost,
   });

@@ -74,8 +74,8 @@ input[type=range] { width: 100%; accent-color: var(--ac); height: 44px }
 @keyframes blink { 50% { border-bottom-color: transparent } }
 
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 18px }
-#next, #play { min-width: 112px }
-#say { flex: 1 1 320px; margin: 0 0 0 10px; font-size: 17px; font-weight: 500; min-height: 2.9em; display: flex; align-items: center }
+#next, #play, #sNext, #sPlay, #rGo { min-width: 112px }
+#say, #sSay, #rSay { flex: 1 1 320px; margin: 0 0 0 10px; font-size: 17px; font-weight: 500; min-height: 2.9em; display: flex; align-items: center }
 
 /* four steps, then back to the start */
 .loop { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1.7fr 1fr 1fr; gap: 26px }
@@ -119,7 +119,7 @@ input[type=range] { width: 100%; accent-color: var(--ac); height: 44px }
   .tape { min-height: 132px }
   .bar { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding: 8px 0; margin: 8px 0 }
   .bar button { flex: 1 1 0; min-width: 0 !important; padding: 0 6px }
-  #say { flex: 1 0 100%; order: -1; margin: 0; font-size: 16px }
+  #say, #sSay, #rSay { flex: 1 0 100%; order: -1; margin: 0; font-size: 16px }
 }
 
 /* --- code + log --- */
@@ -172,6 +172,92 @@ th { font-size: 13px; color: var(--mute); font-weight: 600; border-bottom: 2px s
 .sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px }
 .sw.ac { background: var(--ac) }
 .sw.soft { background: var(--ac2) }
+
+/* --- top menu --- */
+html { scroll-padding-top: 60px }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+.nav { position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 1px solid var(--line) }
+.nav .wrap { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none }
+.nav a { flex: none; padding: 11px 0; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap }
+.nav a:hover { text-decoration: underline; text-underline-offset: 4px }
+.nav .hot { color: var(--ac) }
+[hidden] { display: none !important }
+.h3 { font-size: 17px; font-weight: 700; margin: 0 0 10px }
+.h3.gap { margin-top: 32px }
+pre { background: var(--soft); padding: 12px 14px; margin: 8px 0; overflow-x: auto; font-size: 14px; line-height: 1.6; max-width: 100% }
+pre code { background: none; padding: 0; font-size: 14px; overflow-wrap: normal }
+.row { margin: 0 0 12px }
+.wrapr { flex-wrap: wrap; align-items: center; gap: 8px 16px }
+.inl { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600 }
+.inl input { width: 84px }
+
+/* --- context window --- */
+.chat { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.chat li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; padding: 9px 12px; background: var(--ac2); font-size: 15px; transition: background .2s }
+.chat li b { font-size: 14px }
+.chat li span { font-size: 13px; color: var(--mute); white-space: nowrap }
+.chat li.out { background: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; color: var(--mute) }
+.chat li.out p { text-decoration: line-through }
+.chat p { margin: 0 }
+
+/* --- ollama lab --- */
+.setup { border: 1.5px solid var(--ink); padding: 0 16px; margin: 18px 0; max-width: 860px }
+.setup summary { cursor: pointer; font-weight: 700; padding: 12px 0 }
+.olsteps { padding-left: 1.3em; margin: 0 0 16px; display: grid; gap: 14px }
+.olsteps .seg { margin-top: 8px }
+.copy { font-size: 15px }
+.olconn { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; margin: 18px 0 10px }
+.olconn > div { flex: 0 1 300px }
+.olconn input, .olconn select { width: 100% }
+#olStatus ul { margin: 6px 0 0; padding-left: 1.2em }
+.tabs { margin: 22px 0 14px }
+.small-tape { font-size: clamp(17px, 1.9vw, 21px); gap: 6px 4px; min-height: 84px; margin-top: 14px }
+.small-tape .tk { padding: 4px 6px 5px; white-space: pre-wrap; overflow-wrap: anywhere }
+.small-tape button.tk { min-height: 0; border: 0; border-bottom: 4px solid transparent; font: inherit; color: inherit; background: var(--ac2) }
+.small-tape button.tk:hover { border-bottom-color: var(--ac) }
+.small-tape button.tk.just { background: var(--ac); color: var(--onac) }
+.small-tape .pre { white-space: pre-wrap; background: var(--soft) }
+#sCands .b { grid-template-columns: 110px minmax(0, 1fr) 46px; min-height: 34px }
+#sCands { min-height: 200px }
+.trip { display: grid; grid-template-columns: 30px minmax(0, 1fr) 118px; gap: 10px; align-items: center; font-size: 14px; min-height: 24px }
+.trip .tr { display: flex; height: 14px }
+.trip .tr i { background: var(--ac2) }
+.trip .tr i + i { background: var(--ac); min-width: 3px }
+.trip span:last-child { text-align: right; white-space: nowrap }
+#sTrips { max-height: 270px; overflow-y: auto }
+textarea { width: 100%; padding: 10px 12px; font: inherit; resize: vertical; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 0 }
+.chk { display: flex; gap: 8px; align-items: center; font-size: 15px; margin: 6px 0; min-height: 40px }
+.chk input { width: 20px; height: 20px; accent-color: var(--ac); flex: none }
+.olset { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 6px 0 10px; align-items: end }
+.olset label { display: grid; gap: 4px; font-size: 14px; font-weight: 600 }
+.olset input { width: 100% }
+.gen { border: 1.5px solid var(--ink); padding: 14px 16px; font-size: 17px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px; overflow-y: auto }
+.gen .lo { background: var(--ac2) }
+.gen .th { color: var(--mute) }
+#rLine { display: block; width: 100%; height: 74px; margin-top: 14px }
+#rLine text { fill: var(--mute); font-size: 13px }
+.nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 20px; margin: 16px 0 22px }
+.nums div { border-top: 2px solid var(--ink); padding-top: 6px; font-size: 14px; color: var(--mute) }
+.nums b { display: block; font-size: 26px; font-weight: 800; line-height: 1.15; color: var(--ink) }
+.runs { min-width: 760px }
+.runs th:nth-child(3), .runs td:nth-child(3) { text-align: right }
+
+@media (max-width: 860px) { .small-tape { min-height: 84px } #vStep .bar, #vSpeed .bar { position: static } }
+
+/* --- plan, fix, code --- */
+.wait2 { display: grid; gap: 14px }
+.wait2 .ln { display: flex; height: 26px; background: var(--soft); margin-top: 4px }
+.wait2 .ln i { background: var(--ac2) }
+.wait2 .ln i + i { background: var(--ac) }
+.wait2 .one i { background: var(--ink) !important }
+.guide { min-width: 720px; margin-top: 14px }
+.guide th, .guide td { text-align: left; vertical-align: top; width: 33% }
+.guide td:first-child { font-weight: 600 }
+.guide td { padding: 12px 14px 12px 0 }
+.guide th { padding-left: 0 }
+#plan .olset { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.snip { max-height: 460px; overflow-y: auto }
+.snnote { margin: 12px 0 0 }
 
 /* --- quiz + glossary --- */
 .quiz { padding-left: 1.2em; display: grid; gap: 22px; margin-top: 18px }

@@ -88,3 +88,20 @@ test("words are shown with capitals at sentence starts, and unknown words don't 
   assert.equal(C.display(["the", "cat", ".", "it"], 3), "It");
   assert.ok(C.run(lm, "Hello bicky").log.length > 0);
 });
+
+test("context window: the newest messages stay, older ones fall out together", () => {
+  assert.deepEqual(C.fitWindow([5, 10, 3], 18).inside, [true, true, true]);
+  assert.deepEqual(C.fitWindow([5, 10, 3], 17), { inside: [false, true, true], used: 13, total: 18 });
+  assert.deepEqual(C.fitWindow([1, 10, 3], 5).inside, [false, false, true]); // no gaps
+});
+
+test("time and price estimates", () => {
+  const t = C.estimateTime({ promptTokens: 500, answerTokens: 200, readSpeed: 100, writeSpeed: 20 });
+  assert.deepEqual([t.read, t.write, t.total], [5, 10, 15]);
+  close(t.first, 5.05);
+  close(C.estimatePrice({ promptTokens: 1000, answerTokens: 500, requests: 1000, priceIn: 1, priceOut: 4 }).total, 3);
+});
+
+test("the example conversation has a token count for every message", () => {
+  assert.ok(D.CHAT.length > 4 && D.CHAT.every((m) => m.text && m.tokens > 0));
+});
