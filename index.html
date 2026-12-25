@@ -178,9 +178,17 @@
           <button type="button" data-m="me" aria-pressed="false">I pick</button>
         </div>
         <label class="inl" id="sTempBox" hidden>Temperature <input type="number" id="sTemp" min="0.1" max="2" step="0.1" value="0.8"></label>
+        <label class="inl">Stop at <select id="sUntil">
+          <option value="sentence">the end of a sentence</option>
+          <option value="line">the end of a line</option>
+          <option value="50">50 more tokens</option>
+          <option value="200" selected>200 more tokens</option>
+          <option value="500">500 more tokens</option>
+          <option value="end">END only</option>
+        </select></label>
       </div>
+      <div class="bar"><button type="button" id="sNext" class="primary">Next token</button><button type="button" id="sPlay">Play</button><button type="button" id="sStop" disabled>Stop</button><p id="sSay" role="status" aria-live="polite"></p></div>
       <div class="tape small-tape" id="sTape"></div>
-      <div class="bar"><button type="button" id="sNext" class="primary">Next token</button><button type="button" id="sPlay">Play</button><p id="sSay" role="status" aria-live="polite"></p></div>
       <div class="two">
         <div><h3 class="h3" id="sCandH">Next-token chances</h3><div id="sCands"></div><p class="small mute">· marks a space at the start of a token. ↵ is a new line.</p></div>
         <div><h3 class="h3">What each trip had to read</h3><div id="sTrips"></div>

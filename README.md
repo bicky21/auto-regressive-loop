@@ -86,7 +86,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://bicky21.github.io" 
 
 **3. Press Connect.** Then you can:
 
-- **Step through the loop.** Each trip sends the whole text and asks for one token. See the 10 most likely tokens, pick one yourself, or click an earlier token to go back and take another path.
+- **Step through the loop.** Each trip sends the whole text and asks for one token. See the 10 most likely tokens, pick one yourself, or click an earlier token to go back and take another path. **Stop** works at any moment, and **Stop at** can end the run at a sentence, a line, a number of tokens or END.
 - **See the KV cache.** Each trip shows how many tokens came from the cache and how many were new.
 - **Measure the speed.** Time to first token, tokens per second, when each token arrived, and a table to compare models and settings. The planner then uses your measured speeds.
 
@@ -158,7 +158,7 @@ auto-regressive-loop/
 ## Tests
 
 ```bash
-npm test     # 28 tests, no install needed (Node 18+ and Python 3)
+npm test     # 29 tests, no install needed (Node 18+ and Python 3)
 ```
 
 ## What is simplified

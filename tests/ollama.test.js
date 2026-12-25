@@ -115,3 +115,13 @@ test("the Linux setup command writes a correct settings file", async () => {
   const out = await new Promise((ok, no) => execFile("sh", ["-c", printf], (e, o) => (e ? no(e) : ok(o))));
   assert.equal(out, '[Service]\nEnvironment="OLLAMA_ORIGINS=https://bicky21.github.io"\n');
 });
+
+test("Play stops at the end of a sentence or line, but not at a list number", () => {
+  const s = (t, rule, added = 5) => O.stopHere(t, added, rule);
+  for (const t of ["It works.", "Really?", 'He said "yes."', "**Done!**", "One.\n"]) assert.equal(s(t, "sentence"), "rule", t);
+  for (const t of ["It works", "Tips:\n\n1.", "One.\n2. ", "a, "]) assert.equal(s(t, "sentence"), null, t);
+  assert.equal(s("One line\n", "line"), "rule");
+  assert.equal(s("One line.", "line"), null);
+  assert.deepEqual([s("x", "50", 49), s("x", "50", 50)], [null, "rule"]);
+  assert.deepEqual([s("x.", "end", 1999), s("x.", "end", 2000)], [null, "limit"]);
+});

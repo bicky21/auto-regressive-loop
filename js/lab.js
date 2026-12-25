@@ -102,8 +102,7 @@
   /* ------------------------------------------------------------------ */
   /* Step through the loop on a real model                               */
   /* ------------------------------------------------------------------ */
-  const BATCH = 200; // Play pauses after this many tokens, so it can't run forever
-  let playLimit = BATCH;
+  let playFrom = 0, stopped = ""; // stopped: why Play stopped ("rule", "limit" or "user")
   // trips: [{token, prob, end, candidates, stats}]   pending: a trip that still needs a pick
   let trips = [], pending = null, busy = false, playing = false, stepCtl = null, sMode = "top", problem = "";
   const startText = () => $("sText").value;
@@ -111,7 +110,7 @@
   const finished = () => trips.length > 0 && trips[trips.length - 1].end;
 
   function stopStep() { playing = false; if (stepCtl) stepCtl.abort(); stepCtl = null; busy = false; }
-  function resetStep() { stopStep(); trips = []; pending = null; problem = ""; renderStep(); if (sMode === "me") look(); }
+  function resetStep() { stopStep(); trips = []; pending = null; problem = stopped = ""; renderStep(); if (sMode === "me") look(); }
 
   /** Steps 1 and 2: send the text, get the chances. */
   async function look() {
@@ -134,18 +133,23 @@
   function add(c) {
     trips.push({ ...c, candidates: pending.candidates, stats: pending.stats });
     pending = null;
-    if (c.end || trips.length >= playLimit) playing = false;
+    if (playing) {
+      const why = c.end ? "" : O.stopHere(textNow(), trips.length - playFrom, $("sUntil").value);
+      if (c.end || why) { playing = false; stopped = why || ""; }
+    }
     renderStep();
   }
   const autoPick = () => O.pickToken(pending.candidates, sMode === "dice" ? Math.max(0.1, +$("sTemp").value || 0.8) : 0);
 
   async function step() {
+    if (!playing) stopped = "";
     if (!pending) await look();
     if (pending && sMode !== "me") add(autoPick());
   }
   async function play() {
     playing = true;
-    playLimit = trips.length + BATCH;
+    stopped = "";
+    playFrom = trips.length;
     renderStep();
     while (playing && !finished()) {
       await step();
@@ -162,6 +166,8 @@
       ? `<span class="tk end">END</span>`
       : `<button type="button" class="tk${i === n - 1 && !pending ? " just" : ""}" data-i="${i}" title="${esc(`Chance ${pct(t.prob)}. Click to go back here.`)}">${esc(show(t.token))}</button>`)).join("") +
       (finished() ? "" : `<span class="tk slot" aria-hidden="true">&nbsp;</span>`);
+
+    if (!pending) $("sTape").scrollTop = $("sTape").scrollHeight;
 
     const choose = !!pending;
     $("sCandH").textContent = !cur ? "Next-token chances" : choose ? `Trip ${n + 1}: choose the next token` : `Trip ${n}: how it chose “${last.end ? "END" : show(last.token)}”`;
@@ -181,27 +187,31 @@
     }).join("") + (noCache ? `<p class="small mute">Your Ollama version doesn't report its cache. Update it to see the split.</p>` : "") : `<p class="wait">One row per trip appears here.</p>`;
     $("sTrips").scrollTop = $("sTrips").scrollHeight;
 
-    const paused = !playing && !pending && !busy && n > 0 && n === playLimit && !finished();
+    const paused = stopped && !playing && !pending && !busy && n > 0 && !finished();
+    const at = { sentence: "the end of a sentence", line: "the end of a line" }[$("sUntil").value];
     let say = "Press Next token for one trip, or Play to keep going.";
     if (problem) say = problem;
     else if (busy) say = n ? "Your model is reading the text…" : "Your model is reading the text. The first time, it also has to load.";
     else if (pending) say = "Your turn: click a token below to add it.";
     else if (finished()) say = `Your model picked END after ${plural(n - 1, "token")}.`;
-    else if (paused) say = `Paused after ${plural(n, "token")}, because the model hasn't picked END yet. Press Keep going for ${BATCH} more.`;
+    else if (paused) say = (stopped === "user" ? `Stopped by you after ${plural(n, "token")}.` : stopped === "rule" && at ? `Stopped at ${at}, after ${plural(n, "token")}.` : `Stopped after ${plural(n, "token")}. The model hasn't picked END yet.`) + " Press Keep going to continue.";
     else if (last) say = `Trip ${n}: read ${plural(last.stats.read, "token")}, added “${esc(show(last.token))}”${last.prob === null ? "" : ` (${pct(last.prob)})`}.`;
     $("sSay").innerHTML = `<span>${say}</span>`;
     const full = finished();
     $("sNext").disabled = busy || playing || full || (sMode === "me" && !!pending);
-    $("sPlay").disabled = !playing && (busy || full || sMode === "me");
-    $("sPlay").textContent = playing ? "Pause" : paused ? "Keep going" : "Play";
+    $("sPlay").disabled = playing || busy || full || sMode === "me";
+    $("sStop").disabled = !playing;
+    $("sPlay").textContent = paused ? "Keep going" : "Play";
   }
 
   $("sNext").addEventListener("click", step);
-  $("sPlay").addEventListener("click", () => { if (playing) { playing = false; renderStep(); } else play(); });
+  $("sPlay").addEventListener("click", play);
+  // Stop works at once, even while the model is still busy with a token.
+  $("sStop").addEventListener("click", () => { stopStep(); stopped = "user"; renderStep(); $("sPlay").focus({ preventScroll: true }); });
   $("sReset").addEventListener("click", resetStep);
   $("sText").addEventListener("input", () => { resetStepQuiet(); renderSnippet(); });
   $("sText").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("sNext").disabled) step(); });
-  function resetStepQuiet() { stopStep(); trips = []; pending = null; problem = ""; renderStep(); }
+  function resetStepQuiet() { stopStep(); trips = []; pending = null; problem = stopped = ""; renderStep(); }
   $("sTape").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-i]");
     if (!b) return;

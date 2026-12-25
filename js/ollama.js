@@ -70,6 +70,22 @@ sudo systemctl restart ollama`,
     return candidates[candidates.length - 1];
   }
 
+  /**
+   * Should Play stop here? `text` is everything so far, `added` how many tokens
+   * this Play has added. Rules: "sentence", "line", "end", or a number of tokens.
+   * A safety limit applies to every rule, because a model may never pick END.
+   * @returns {"rule"|"limit"|null}
+   */
+  function stopHere(text, added, rule, safety = 2000) {
+    if (rule === "sentence") {
+      const listNumber = /(^|\n)\s*\d+\.\s*$/.test(text); // "1." starts a list item
+      if (!listNumber && /[.!?。।！？]["'”’)*]*\s*$/.test(text)) return "rule";
+    } else if (rule === "line") {
+      if (/\n\s*$/.test(text)) return "rule";
+    } else if (rule !== "end" && added >= +rule) return "rule";
+    return added >= safety ? "limit" : null;
+  }
+
   /** Durations arrive in nanoseconds. `cached` is null on Ollama versions that don't report it. */
   function toStats(r) {
     const ms = (n) => (n || 0) / 1e6;
@@ -192,5 +208,5 @@ sudo systemctl restart ollama`,
     };
   }
 
-  return Object.freeze({ DEFAULT_URL, normalizeUrl, originCommands, isEnd, toCandidates, pickToken, toStats, createClient });
+  return Object.freeze({ DEFAULT_URL, normalizeUrl, originCommands, isEnd, toCandidates, pickToken, stopHere, toStats, createClient });
 });
