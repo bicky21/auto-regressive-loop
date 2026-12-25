@@ -102,7 +102,8 @@
   /* ------------------------------------------------------------------ */
   /* Step through the loop on a real model                               */
   /* ------------------------------------------------------------------ */
-  const PLAY_LIMIT = 200;
+  const BATCH = 200; // Play pauses after this many tokens, so it can't run forever
+  let playLimit = BATCH;
   // trips: [{token, prob, end, candidates, stats}]   pending: a trip that still needs a pick
   let trips = [], pending = null, busy = false, playing = false, stepCtl = null, sMode = "top", problem = "";
   const startText = () => $("sText").value;
@@ -133,7 +134,7 @@
   function add(c) {
     trips.push({ ...c, candidates: pending.candidates, stats: pending.stats });
     pending = null;
-    if (c.end || trips.length >= PLAY_LIMIT) playing = false;
+    if (c.end || trips.length >= playLimit) playing = false;
     renderStep();
   }
   const autoPick = () => O.pickToken(pending.candidates, sMode === "dice" ? Math.max(0.1, +$("sTemp").value || 0.8) : 0);
@@ -144,6 +145,7 @@
   }
   async function play() {
     playing = true;
+    playLimit = trips.length + BATCH;
     renderStep();
     while (playing && !finished()) {
       await step();
@@ -179,18 +181,19 @@
     }).join("") + (noCache ? `<p class="small mute">Your Ollama version doesn't report its cache. Update it to see the split.</p>` : "") : `<p class="wait">One row per trip appears here.</p>`;
     $("sTrips").scrollTop = $("sTrips").scrollHeight;
 
+    const paused = !playing && !pending && !busy && n > 0 && n === playLimit && !finished();
     let say = "Press Next token for one trip, or Play to keep going.";
     if (problem) say = problem;
     else if (busy) say = n ? "Your model is reading the text…" : "Your model is reading the text. The first time, it also has to load.";
     else if (pending) say = "Your turn: click a token below to add it.";
     else if (finished()) say = `Your model picked END after ${plural(n - 1, "token")}.`;
-    else if (n >= PLAY_LIMIT) say = `Stopped at this page's limit of ${PLAY_LIMIT} tokens.`;
+    else if (paused) say = `Paused after ${plural(n, "token")}, because the model hasn't picked END yet. Press Keep going for ${BATCH} more.`;
     else if (last) say = `Trip ${n}: read ${plural(last.stats.read, "token")}, added “${esc(show(last.token))}”${last.prob === null ? "" : ` (${pct(last.prob)})`}.`;
     $("sSay").innerHTML = `<span>${say}</span>`;
-    const full = finished() || n >= PLAY_LIMIT;
+    const full = finished();
     $("sNext").disabled = busy || playing || full || (sMode === "me" && !!pending);
     $("sPlay").disabled = !playing && (busy || full || sMode === "me");
-    $("sPlay").textContent = playing ? "Pause" : "Play";
+    $("sPlay").textContent = playing ? "Pause" : paused ? "Keep going" : "Play";
   }
 
   $("sNext").addEventListener("click", step);
