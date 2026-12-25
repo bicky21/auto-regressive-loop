@@ -1,0 +1,16 @@
+{
+  "name": "auto-regressive-loop",
+  "version": "1.0.0",
+  "description": "Interactive, beginner-friendly simulator of the autoregressive loop: how an LLM writes one token at a time",
+  "homepage": "https://bicky21.github.io/auto-regressive-loop/",
+  "repository": { "type": "git", "url": "https://github.com/bicky21/auto-regressive-loop.git" },
+  "author": "Bicky Prasad Yadav",
+  "keywords": ["llm", "autoregressive", "text-generation", "kv-cache", "greedy-decoding", "sampling", "education", "simulator"],
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "start": "python3 -m http.server 8000"
+  },
+  "engines": { "node": ">=18" }
+}

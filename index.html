@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autoregressive loop simulator</title>
+<meta name="description" content="See how an AI writes: one word at a time, reading everything again before each new word. An interactive, beginner-friendly look at the autoregressive loop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=dev">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Autoregressive loop simulator</p>
+    <h1>An AI writes one word at a time</h1>
+    <p class="lead">It reads the text, picks <b>one</b> next word, adds it to the text, then reads everything again. That is the autoregressive loop. Press <b>Next step</b> to walk through it.</p>
+
+    <div class="tape" id="tape" aria-label="The text so far"></div>
+
+    <div class="bar">
+      <button type="button" id="next" class="primary">Next step</button>
+      <button type="button" id="play">Play</button>
+      <button type="button" id="reset">Start again</button>
+      <p id="say" role="status" aria-live="polite"></p>
+    </div>
+
+    <ol class="loop" id="loop">
+      <li data-ph="read"><h2 class="st"><i>1</i> Read</h2><div id="pRead"></div></li>
+      <li data-ph="score"><h2 class="st"><i>2</i> Score</h2><div id="pScore"></div></li>
+      <li data-ph="pick"><h2 class="st"><i>3</i> Pick</h2><div id="pPick"></div></li>
+      <li data-ph="add"><h2 class="st"><i>4</i> Add</h2><div id="pAdd"></div></li>
+    </ol>
+    <div class="back" id="back"><span id="backText">Go back to step 1 with the longer text</span></div>
+
+    <div class="opts3">
+      <div>
+        <span class="lbl" id="lblPick">Who picks the word?</span>
+        <div class="seg" id="mode" role="group" aria-labelledby="lblPick">
+          <button type="button" data-m="top" aria-pressed="true">Most likely word</button>
+          <button type="button" data-m="dice" aria-pressed="false">Roll the dice</button>
+          <button type="button" data-m="me" aria-pressed="false">I pick</button>
+        </div>
+        <p class="small mute" id="modeNote"></p>
+      </div>
+      <div>
+        <span class="lbl" id="lblSpeed">Play speed</span>
+        <div class="seg" id="speed" role="group" aria-labelledby="lblSpeed">
+          <button type="button" data-s="1500" aria-pressed="false">Slow</button>
+          <button type="button" data-s="750" aria-pressed="true">Normal</button>
+          <button type="button" data-s="180" aria-pressed="false">Fast</button>
+        </div>
+      </div>
+      <form id="promptForm">
+        <label class="lbl" for="prompt">Starting text</label>
+        <div class="row"><input id="prompt" type="text" list="prompts" maxlength="120" spellcheck="false" autocomplete="off"><button type="submit">Use this</button></div>
+        <datalist id="prompts"></datalist>
+        <p class="small mute" id="promptNote">The tiny model learned from 36 one-line stories about cats, dogs, robots and stars.</p>
+      </form>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section class="wrap" id="code">
+  <h2>The same loop as code</h2>
+  <p class="mute">Every chatbot runs a loop like this. The highlighted line is the step you are on above, and the table keeps a record of each trip around the loop.</p>
+  <div class="two">
+    <pre class="code" id="codeBox" aria-label="The loop in Python-style code"><code><span>text = "<b id="codePrompt"></b>"</span>
+<span>while True:</span>
+<span data-ph="read">    model.read(text)              <em># 1 read everything</em></span>
+<span data-ph="score">    chances = model.score()       <em># 2 score next words</em></span>
+<span data-ph="pick">    word = pick(chances)          <em># 3 pick one</em></span>
+<span data-ph="add">    text = text + word            <em># 4 add it</em></span>
+<span data-ph="stop">    if word == END: break         <em># stop, or loop again</em></span></code></pre>
+    <div class="scroll" id="logBox"><table><thead><tr><th>Loop</th><th>Words read</th><th>Word picked</th><th>Its chance</th></tr></thead><tbody id="log"></tbody></table></div>
+  </div>
+</section>
+
+<section class="wrap" id="change">
+  <h2>Change one word, change the future</h2>
+  <p class="mute">Each word is built on the words before it, so one different word can send the rest somewhere new. The model can't go back and fix an earlier word. Tap any blue word to swap it.</p>
+  <div class="cmp">
+    <span class="lbl">The model's own text</span><div class="words" id="cOrig"></div>
+    <div id="cChoices" class="choices" aria-live="polite"></div>
+    <span class="lbl">After your change</span><div class="words" id="cNew"></div>
+  </div>
+  <p class="verdict" id="cVerdict" aria-live="polite"></p>
+</section>
+
+<section class="wrap" id="stop">
+  <h2>How does it know when to stop?</h2>
+  <p class="mute">It doesn't plan the length. <b>END</b> is just one more “word” it can pick. Each column shows how likely END was at that moment. There is also a safety limit: if it is reached first, the text is cut off.</p>
+  <label class="f"><span>Limit on new words</span><input type="range" id="limit" min="2" max="12" step="1" value="6"><output id="limitO"></output></label>
+  <div class="ends" id="ends"></div>
+  <p class="verdict" id="sVerdict" aria-live="polite"></p>
+</section>
+
+<section class="wrap" id="cost">
+  <h2>Why long answers take longer</h2>
+  <p class="mute">One word needs one trip around the loop, and the text gets longer every time. A <b>KV cache</b> is the model's memory of what it already read, so it only has to process the newest word.</p>
+  <div class="two">
+    <div>
+      <label class="f"><span>Words in your prompt</span><input type="range" id="cP" min="1" max="40" value="8"><output id="cPO"></output></label>
+      <label class="f"><span>Words in the answer</span><input type="range" id="cN" min="2" max="40" value="20"><output id="cNO"></output></label>
+      <div class="seg" id="cache" role="group" aria-label="KV cache">
+        <button type="button" data-c="0" aria-pressed="true">Read it all again</button>
+        <button type="button" data-c="1" aria-pressed="false">Use a KV cache</button>
+      </div>
+      <p class="verdict" id="costVerdict" aria-live="polite"></p>
+      <p class="small mute">Want to see the cache itself? Try the <a href="https://bicky21.github.io/_kv-cache-simulator__1995/">KV Cache Simulator</a>.</p>
+    </div>
+    <div>
+      <svg id="stairs" role="img" aria-label="Words processed in each loop"></svg>
+      <div class="legend small"><span><i class="sw ac"></i>Processed in this loop</span><span><i class="sw soft"></i>Remembered from before</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Check yourself</h2>
+  <ol class="quiz" id="quiz"></ol>
+  <p id="score" class="small" aria-live="polite"></p>
+</section>
+
+<section class="wrap">
+  <h2>Words to know</h2>
+  <div class="gloss" id="gloss"></div>
+</section>
+
+</main>
+
+<footer class="wrap small mute">
+  <p><b>What is simplified here:</b> this tiny model only looks at the last two words (underlined in the text) and knows about 70 words. Real models use their whole context, know 100,000 or more tokens, and split some words into pieces. The loop is the same.</p>
+  <p>Also in this series: <a href="https://bicky21.github.io/tokenizer-bias-simulator/">Tokenizer Bias</a> · <a href="https://bicky21.github.io/_kv-cache-simulator__1995/">KV Cache</a> · <a href="https://bicky21.github.io/temperature-sampling-simulator/">Temperature &amp; Sampling</a>. Open source under the MIT License.</p>
+</footer>
+
+<noscript><p class="wrap">This simulator needs JavaScript turned on.</p></noscript>
+<script src="js/data.js?v=dev"></script>
+<script src="js/core.js?v=dev"></script>
+<script src="js/app.js?v=dev"></script>
+</body>
+</html>
